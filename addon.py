@@ -2,6 +2,9 @@
 import json
 import re
 
+# The rest live in Nuvio folders, which ignore showInHome.
+ON_HOME = {"This Week's Lesson", "Tonight's Ballot"}
+
 def slug(text):
     return re.sub(r"[^a-z0-9 -]", "", text.lower()).replace(" ", "-")
 
@@ -16,7 +19,8 @@ def save(path, data):
 def write(out, home, dropdowns):
     catalogs = []
     for label, films in home:
-        catalogs.append({"type": "movie", "id": slug(label), "name": label})
+        catalogs.append({"type": "movie", "id": slug(label), "name": label,
+                         "showInHome": label in ON_HOME})
         save(out / "catalog/movie" / f"{slug(label)}.json", metas(films))
     for label, groups in dropdowns.items():
         if not groups:
@@ -28,6 +32,6 @@ def write(out, home, dropdowns):
         for value, films in options.items():
             save(out / "catalog/movie" / ident / f"genre={value}.json", metas(films))
     save(out / "manifest.json", {
-        "id": "local.letterboxd-rows", "version": "1.7.0", "name": "My Watchlist",
+        "id": "local.letterboxd-rows", "version": "1.8.0", "name": "My Watchlist",
         "description": "Letterboxd watchlist in rows", "resources": ["catalog"],
         "types": ["movie"], "idPrefixes": ["tt"], "catalogs": catalogs})
