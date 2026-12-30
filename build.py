@@ -8,6 +8,7 @@ import addon
 import letterboxd
 import rows
 import tmdb
+import venues
 
 ROOT = pathlib.Path(__file__).parent
 CACHE = ROOT / "cache.json"
@@ -52,6 +53,30 @@ def picks(entries, cache, today, listed, look=tmdb.film):
             films.append(entry["film"])
     return films
 
+def showing(data, today, films):
+    """Watchlist or watched films playing in New York. A failing site is skipped."""
+    seen = set(data.get("watched", [])) | set(json.loads((ROOT / "watched.json").read_text()))
+    listings = []
+    try:
+        seen.update(venues.diary("fruiz123"))
+    except (OSError, ValueError) as error:
+        print("diary skipped:", error)
+    data["watched"] = sorted(seen)
+    saved = json.loads((ROOT / "screenings.json").read_text())
+    listings += venues.recorded(saved, datetime.date.fromordinal(today).isoformat())
+    for site in (venues.metrograph, venues.ifc):
+        try:
+            listings += site()
+        except (OSError, ValueError) as error:
+            print(f"{site.__name__} skipped:", error)
+    watched = []
+    for slug in data["watched"]:
+        try:
+            watched += collect([slug], data["films"], today)[0]
+        except (OSError, ValueError) as error:
+            print("watched film skipped:", error)
+    return venues.playing(listings, films + watched)
+
 def main():
     data = json.loads(CACHE.read_text()) if CACHE.exists() else {"count": 0, "films": {}}
     slugs = letterboxd.watchlist("fruiz123")
@@ -63,9 +88,11 @@ def main():
         CACHE.write_text(json.dumps(data))
     entries = json.loads((ROOT / "picks.json").read_text())
     recommended = picks(entries, data.setdefault("picks", {}), today.toordinal(), films)
+    in_town = showing(data, today.toordinal(), films)
     data["count"] = len(slugs)
     CACHE.write_text(json.dumps(data))
-    home = [("Recommended for you", recommended)] + rows.home(films, today.isoformat())
+    print("playing in New York:", "; ".join(f["name"] for f in in_town) or "none")
+    home = [("Playing in New York", in_town), ("Recommended for you", recommended)] + rows.home(films, today.isoformat())
     addon.write(ROOT / "public", home, rows.dropdowns(films, today.isoformat()))
     print(f"{len(slugs)} on the watchlist, {len(films)} in rows")
     print("unmatched:", ", ".join(unmatched) or "none")
