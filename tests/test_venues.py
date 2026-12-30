@@ -7,7 +7,8 @@ METRO = ('<h3 class="movie_title"><a href="x">Blade Runner: The Final Cut</a></h
 IFC_HOME = ('<a href="https://www.ifccenter.com/films/daisies/">x</a>'
             '<a href="https://www.ifccenter.com/films/daisies/">y</a>')
 IFC_FILM = '<h1 class="title">Daisies</h1><li><strong>Year</strong> 1966</li>'
-RSS = '<link>https://letterboxd.com/u/film/heat-1995/</link><link>https://letterboxd.com/u/film/ran/1/</link>'
+RSS = ('<item><link>https://letterboxd.com/u/film/heat-1995/</link><letterboxd:memberRating>4.5</letterboxd:memberRating></item>'
+       '<item><link>https://letterboxd.com/u/film/ran/1/</link></item>')
 
 def film(name, year, imdb):
     return {"name": name, "year": year, "imdb": imdb, "poster": None}
@@ -37,4 +38,4 @@ class VenuesTest(unittest.TestCase):
         self.assertEqual(venues.recorded(saved, "2027-01-01"), [("A", 1, "V")])
 
     def test_diary_slugs(self):
-        self.assertEqual(venues.diary("u", lambda url: RSS), ["heat-1995", "ran"])
+        self.assertEqual(venues.diary("u", lambda url: RSS), {"heat-1995": 9, "ran": 0})

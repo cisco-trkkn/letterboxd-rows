@@ -8,12 +8,18 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 jobs:
   publish:
     runs-on: ubuntu-latest
     environment: github-pages
     steps:
       - uses: actions/checkout@v4
+      # GitHub pauses schedules in quiet public repos after 60 days; re-enabling resets that.
+      - run: gh workflow enable publish.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+        continue-on-error: true
       - uses: actions/cache/restore@v4
         with:
           path: cache.json

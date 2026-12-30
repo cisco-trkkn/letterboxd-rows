@@ -1,0 +1,84 @@
+"""Ranks unseen films by how they compare with what the user rated and saved."""
+import collections
+import json
+import os
+import urllib.parse
+import urllib.request
+
+import venues
+
+WEIGHT = {10: 3, 9: 2, 8: 1, 7: 0.3, 6: -0.4, 5: -0.9, 4: -1.5, 3: -2, 2: -2, 1: -2}
+SAVED = 0.5  # on the watchlist, or watched without a rating
+MULTIPLY = {"directors": 2.5, "keywords": 2, "genres": 0.7, "countries": 0.7, "decade": 0.5}
+
+def features(film):
+    for kind in ("directors", "keywords", "genres", "countries"):
+        for value in film[kind]:
+            yield kind, value
+    yield "decade", film["year"] // 10
+
+class Profile:
+    """rated is a list of (film, rating out of 10 or None)."""
+
+    def __init__(self, rated):
+        self.seen = {film["imdb"] for film, _ in rated}
+        self.total, self.count, self.loved = collections.Counter(), collections.Counter(), collections.Counter()
+        for film, rating in rated:
+            weight = WEIGHT.get(rating, SAVED)
+            for key in features(film):
+                self.total[key] += weight
+                self.count[key] += 1
+            if rating and rating >= 8:
+                for name in film["directors"]:
+                    self.loved[name] += WEIGHT[rating]
+
+    def affinity(self, film):
+        values = collections.defaultdict(list)
+        for key in features(film):
+            if self.count[key]:
+                smoothing = 1 if key[0] == "directors" else 4
+                values[key[0]].append(self.total[key] / (self.count[key] + smoothing))
+        return sum(MULTIPLY[kind] * sum(v) / max(len(v), 3 if kind == "keywords" else 1)
+                   for kind, v in values.items())
+
+    def favourites(self):
+        return [name for name, _ in self.loved.most_common() if self.total[("directors", name)] > 0]
+
+    def might_like(self, listed, limit=20):
+        """listed is (film, venue). Only unseen films by a director with a positive record."""
+        found = {}
+        for film, venue in listed:
+            if film["imdb"] in self.seen or not any(self.total[("directors", d)] > 0 for d in film["directors"]):
+                continue
+            found.setdefault(film["imdb"], (film, []))[1].append(venue)
+        best = sorted(found.values(), key=lambda pair: -self.affinity(pair[0]))[:limit]
+        return [{**film, "name": f"{film['name']} · {', '.join(dict.fromkeys(where))}"} for film, where in best]
+
+def api(path, **query):
+    query["api_key"] = os.environ["TMDB_API_KEY"]
+    url = f"https://api.themoviedb.org/3{path}?{urllib.parse.urlencode(query)}"
+    request = urllib.request.Request(url, headers={"User-Agent": "letterboxd-rows/1.0"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+def only_match(title, year, results):
+    """The TMDB id, only when exactly one film fits. Two same-named films means skip."""
+    ids = [r["id"] for r in results
+           if r.get("release_date") and abs(int(r["release_date"][:4]) - year) <= 1
+           and venues.key(r["title"]) == venues.key(title)]
+    return ids[0] if len(ids) == 1 else None
+
+def directed(crew, today):
+    """Ids of released, reasonably well rated films this person directed, best first."""
+    films = [c for c in crew if c["job"] == "Director" and c.get("vote_count", 0) >= 50
+             and c.get("vote_average", 0) >= 6.8 and "" < c.get("release_date", "") <= today]
+    return [c["id"] for c in sorted(films, key=lambda c: -c["vote_average"])]
+
+def search(title, year):
+    return only_match(title, year, api("/search/movie", query=title)["results"])
+
+def filmography(name, today):
+    people = api("/search/person", query=name)["results"]
+    if not people:
+        return []
+    return directed(api(f"/person/{people[0]['id']}/movie_credits")["crew"], today)

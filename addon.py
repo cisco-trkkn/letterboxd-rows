@@ -2,7 +2,7 @@
 import json
 
 def slug(text):
-    return text.lower().replace(" ", "-")
+    return text.lower().replace(":", "").replace(" ", "-")
 
 def metas(films):
     return {"metas": [{"id": f["imdb"], "type": "movie", "name": f["name"], "poster": f["poster"]}
@@ -27,6 +27,6 @@ def write(out, home, dropdowns):
         for value, films in options.items():
             save(out / "catalog/movie" / ident / f"genre={value}.json", metas(films))
     save(out / "manifest.json", {
-        "id": "local.letterboxd-rows", "version": "1.2.0", "name": "My Watchlist",
+        "id": "local.letterboxd-rows", "version": "1.3.0", "name": "My Watchlist",
         "description": "Letterboxd watchlist in rows", "resources": ["catalog"],
         "types": ["movie"], "idPrefixes": ["tt"], "catalogs": catalogs})

@@ -41,9 +41,15 @@ def recorded(saved, today):
     return [(s["title"], s["year"], s["venue"]) for s in saved if s["until"] >= today]
 
 def diary(user, get=fetch):
-    """Film slugs from the public diary feed, the latest watches only."""
+    """{slug: rating out of 10, or 0} for the latest watches in the public feed."""
     feed = get(f"https://letterboxd.com/{user}/rss/")
-    return list(dict.fromkeys(re.findall(rf"letterboxd\.com/{user}/film/([a-z0-9-]+)/", feed)))
+    found = {}
+    for item in feed.split("<item>")[1:]:
+        film = re.search(rf"letterboxd\.com/{user}/film/([a-z0-9-]+)/", item)
+        stars = re.search(r"<letterboxd:memberRating>([\d.]+)<", item)
+        if film:
+            found.setdefault(film.group(1), round(float(stars.group(1)) * 2) if stars else 0)
+    return found
 
 def key(title):
     text = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower()
