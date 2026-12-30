@@ -39,6 +39,19 @@ def collect(slugs, cache, today, ids=letterboxd.film_ids, look=tmdb.film):
             unmatched.append(name)
     return films, unmatched
 
+def picks(entries, cache, today, listed, look=tmdb.film):
+    """Hand-chosen films from picks.json, minus any now on the watchlist."""
+    on_watchlist = {f["imdb"] for f in listed}
+    films = []
+    for pick in entries:
+        key = str(pick["tmdb_id"])
+        entry = cache.get(key)
+        if not entry or today - entry["day"] >= 30:
+            entry = cache[key] = {"day": today, "film": look(pick["tmdb_id"], None)}
+        if entry["film"]["imdb"] and entry["film"]["imdb"] not in on_watchlist:
+            films.append(entry["film"])
+    return films
+
 def main():
     data = json.loads(CACHE.read_text()) if CACHE.exists() else {"count": 0, "films": {}}
     slugs = letterboxd.watchlist("fruiz123")
@@ -48,9 +61,12 @@ def main():
         films, unmatched = collect(slugs, data["films"], today.toordinal())
     finally:
         CACHE.write_text(json.dumps(data))
+    entries = json.loads((ROOT / "picks.json").read_text())
+    recommended = picks(entries, data.setdefault("picks", {}), today.toordinal(), films)
     data["count"] = len(slugs)
     CACHE.write_text(json.dumps(data))
-    addon.write(ROOT / "public", rows.home(films, today.isoformat()), rows.dropdowns(films, today.isoformat()))
+    home = [("Recommended for you", recommended)] + rows.home(films, today.isoformat())
+    addon.write(ROOT / "public", home, rows.dropdowns(films, today.isoformat()))
     print(f"{len(slugs)} on the watchlist, {len(films)} in rows")
     print("unmatched:", ", ".join(unmatched) or "none")
 

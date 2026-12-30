@@ -35,6 +35,18 @@ class BuildTest(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError):
             build.collect(["a"], {}, 1000, lambda slug: IDS, down)
 
+    def test_picks_skip_watchlist_films_and_cache(self):
+        calls = []
+        def film(tmdb_id, imdb):
+            calls.append(tmdb_id)
+            return {"imdb": f"tt{tmdb_id}", "name": "A"}
+        cache = {}
+        listed = [{"imdb": "tt2"}]
+        found = build.picks([{"tmdb_id": 1}, {"tmdb_id": 2}], cache, 1000, listed, film)
+        self.assertEqual([f["imdb"] for f in found], ["tt1"])
+        build.picks([{"tmdb_id": 1}], cache, 1001, listed, film)
+        self.assertEqual(calls, [1, 2])
+
     def test_partial_read_rejected(self):
         with self.assertRaises(SystemExit):
             build.check_count(4, 10)
