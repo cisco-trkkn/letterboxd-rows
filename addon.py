@@ -1,8 +1,9 @@
 """Writes the static Stremio add-on files."""
 import json
+import re
 
 def slug(text):
-    return text.lower().replace(":", "").replace(" ", "-")
+    return re.sub(r"[^a-z0-9 -]", "", text.lower()).replace(" ", "-")
 
 def metas(films):
     return {"metas": [{"id": f["imdb"], "type": "movie", "name": f["name"], "poster": f["poster"],
@@ -27,6 +28,6 @@ def write(out, home, dropdowns):
         for value, films in options.items():
             save(out / "catalog/movie" / ident / f"genre={value}.json", metas(films))
     save(out / "manifest.json", {
-        "id": "local.letterboxd-rows", "version": "1.5.0", "name": "My Watchlist",
+        "id": "local.letterboxd-rows", "version": "1.6.0", "name": "My Watchlist",
         "description": "Letterboxd watchlist in rows", "resources": ["catalog"],
         "types": ["movie"], "idPrefixes": ["tt"], "catalogs": catalogs})

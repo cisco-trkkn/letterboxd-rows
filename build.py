@@ -2,11 +2,14 @@
 import concurrent.futures
 import datetime
 import json
+import os
 import pathlib
 import urllib.error
 
 import addon
+import circle
 import extras
+import lessons
 import letterboxd
 import repertory
 import rows
@@ -87,6 +90,26 @@ def history(data, today):
     return watched
 
 NEW_FROM = 2025
+
+def look_up(slugs, cache, today, most):
+    """Fetches films not yet cached, a batch at a time, so a long list fills in over days."""
+    for slug in [s for s in slugs if s not in cache][:most]:
+        try:
+            collect([slug], cache, today)
+        except (OSError, ValueError):
+            cache[slug] = {"day": today, "film": None}
+
+def teach(data, today):
+    """Every lesson, with its films looked up."""
+    def find(title, year, director, tmdb_id):
+        try:
+            tmdb_id = tmdb_id or remember(data, ("search", f"{title}|{year}|{director}"), today,
+                                          lambda: taste.search(title, year, director))
+        except (OSError, KeyError) as error:
+            print("lesson film skipped:", title, type(error).__name__)
+            return None
+        return resolve(data, today, f"id{tmdb_id}", tmdb_id) if tmdb_id else None
+    return lessons.all_of(find)
 
 def older(films, saved):
     """Drops recent releases from the cinema rows, except ones on the watchlist."""
@@ -206,8 +229,15 @@ def build(data):
     best = sorted(shown, key=lambda f: -profile.affinity(f))
     five_stars = rows.shuffled([f for f, rating in watched if rating == 10], today.isoformat(), "five")
     leaving = older(extras.leaving(listed, last_days, today), saved)
+    people = circle.refresh(data.setdefault("circle", {}), day, circle.members())
+    shared = circle.slugs(people, slugs, data["ratings"])
+    look_up([s for name in circle.ROWS for s in shared[name]], data["films"], day,
+            int(os.environ.get("CIRCLE_BATCH", 150)))
+    circled = circle.build(shared, lambda s: (data["films"].get(s) or {}).get("film"), profile.affinity)
+    circled = [(name, older(found, saved) if name == circle.ROWS[3] else found) for name, found in circled]
+    taught = teach(data, day)
     cinema = [("Leaving Cinemas This Week", leaving), ("Your Films, Now Showing", in_town)] + themed
-    home = (cinema
+    home = (cinema + circled
             + [("Recommended for you", recommended), ("Recently added", shown[:20]),
                ("In Season", extras.in_season(shown, today)[:20]),
                ("Tonight", extras.tonight(shown, today)[:20]),
@@ -218,10 +248,11 @@ def build(data):
                ("Country of the Week", extras.country_of_the_week(shown, today)),
                ("Rewatch Your Five Stars", five_stars[:20])]
             + rows.home(shown, today.isoformat())[1:])
-    home = [(name, extras.explain(found, loved)) for name, found in extras.without_repeats(home, limit=25, first=len(cinema))]
+    home = [(name, extras.explain(found, loved)) for name, found in extras.without_repeats(home, limit=25, first=len(cinema) + len(circled))]
+    home.insert(0, ("This Week's Lesson", lessons.this_week(taught, today)))  # whole, even if films repeat
     for name, found in home:
         print(f"row {name}: {len(found)}; " + " | ".join(f["name"] for f in found[:4]))
-    addon.write(ROOT / "public", home, rows.dropdowns(films, today.isoformat()))
+    addon.write(ROOT / "public", home, {"Lesson": taught, **rows.dropdowns(films, today.isoformat())})
     print(f"{len(slugs)} on the watchlist, {len(films)} in rows")
     print("unmatched:", ", ".join(unmatched) or "none")
 
