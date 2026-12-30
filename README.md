@@ -3,6 +3,8 @@
 A Stremio add-on that shows a Letterboxd watchlist as rows, plus themed rows of films playing
 in New York repertory cinemas. Rebuilt daily.
 
+Double features come from `double.json`, topped up from shared credits.
+
 `/ballot/` is a phone page for choosing a film together: deal five, pass the phone, vote in secret.
 
 Install: in Nuvio or Stremio, open Add-ons and paste

@@ -9,6 +9,7 @@ import urllib.error
 import addon
 import ballot
 import circle
+import double
 import extras
 import lessons
 import letterboxd
@@ -100,17 +101,31 @@ def look_up(slugs, cache, today, most):
         except (OSError, ValueError):
             cache[slug] = {"day": today, "film": None}
 
-def teach(data, today):
-    """Every lesson, with its films looked up."""
-    def find(title, year, director, tmdb_id):
+def finder(data, today):
+    """Looks up films that lessons and double features name by title, year and director."""
+    def find(title, year, director, tmdb_id=None):
         try:
             tmdb_id = tmdb_id or remember(data, ("search", f"{title}|{year}|{director}"), today,
                                           lambda: taste.search(title, year, director))
         except (OSError, KeyError) as error:
-            print("lesson film skipped:", title, type(error).__name__)
+            print("named film skipped:", title, type(error).__name__)
             return None
         return resolve(data, today, f"id{tmdb_id}", tmdb_id) if tmdb_id else None
-    return lessons.all_of(find)
+    return find
+
+def fill(data, look=tmdb.summary):
+    """Adds plots and backdrops to films stored without them."""
+    entries = [e.get("film") or e.get("value", {}).get("film") for part in ("films", "picks") for e in data[part].values()]
+    bare = [f for f in entries if f and f.get("imdb") and "overview" not in f]
+
+    def one(film):
+        try:
+            film.update(look(film["imdb"]))
+        except (OSError, ValueError, KeyError) as error:
+            return type(error).__name__
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        failed = [note for note in pool.map(one, bare) if note]
+    print(f"plots added: {len(bare) - len(failed)}, failed: {len(failed)}")
 
 def older(films, saved):
     """Drops recent releases from the cinema rows, except ones on the watchlist."""
@@ -200,6 +215,7 @@ def by_favourites(data, today, profile, directors=15, each=2):
 def build(data):
     if data.get("version") != 2:
         data.update(version=2, films={}, picks={})
+    fill(data)
     slugs = letterboxd.watchlist("fruiz123")
     check_count(len(slugs), data["count"])
     today = datetime.date.today()
@@ -236,7 +252,8 @@ def build(data):
             int(os.environ.get("CIRCLE_BATCH", 150)))
     circled = circle.build(shared, lambda s: (data["films"].get(s) or {}).get("film"), profile.affinity)
     circled = [(name, older(found, saved) if name == circle.ROWS[3] else found) for name, found in circled]
-    taught = teach(data, day)
+    find = finder(data, day)
+    taught = lessons.all_of(find)
     cinema = [("Leaving Cinemas This Week", leaving), ("Your Films, Now Showing", in_town)] + themed
     home = (cinema + circled
             + [("Recommended for you", recommended), ("Recently added", shown[:20]),
@@ -255,6 +272,12 @@ def build(data):
     iso = today.isoformat()
     five = ballot.tonight(shown, both, iso)
     ballot.write(ROOT / "web", ROOT / "public", five, shown + borrowed, both, iso)
+    favourites = [f for f, rating in watched if (rating or 0) >= 8]
+    unwatched = [f for f in shown + [x for x in borrowed if x["imdb"] not in saved] if f["imdb"] not in {w["imdb"] for w, _ in watched}]
+    written = double.written(find, {f["imdb"] for f, _ in watched})
+    paired = double.from_credits(unwatched, favourites)
+    print(f"double features: {len(written)} written, {len(paired)} from credits")
+    home.insert(0, ("Double Feature", double.tonight(written, paired, favourites, day)))
     home.insert(0, ("Tonight's Ballot", [{**f, "why": "On tonight's ballot. Vote on your phone."} for f in five]))
     home.insert(0, ("This Week's Lesson", lessons.this_week(taught, today)))  # whole, even if films repeat
     for name, found in home:

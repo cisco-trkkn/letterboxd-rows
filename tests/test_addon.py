@@ -21,3 +21,8 @@ class AddonTest(unittest.TestCase):
             addon.write(out, [("Tonight's Ballot", [FILM]), ("Comedy", [FILM])], {})
             catalogs = json.loads((out / "manifest.json").read_text())["catalogs"]
             self.assertEqual([c["showInHome"] for c in catalogs], [True, False])
+
+    def test_our_note_comes_before_the_plot(self):
+        meta = addon.meta({**FILM, "why": "Why.", "overview": "Plot.", "year": 1999, "backdrop": "/b.jpg"})
+        self.assertEqual(meta["description"], "Why. Plot.")
+        self.assertTrue(meta["background"].endswith("/b.jpg"))
