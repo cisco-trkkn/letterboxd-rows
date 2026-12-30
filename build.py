@@ -7,6 +7,7 @@ import pathlib
 import urllib.error
 
 import addon
+import ballot
 import circle
 import extras
 import lessons
@@ -249,6 +250,12 @@ def build(data):
                ("Rewatch Your Five Stars", five_stars[:20])]
             + rows.home(shown, today.isoformat())[1:])
     home = [(name, extras.explain(found, loved)) for name, found in extras.without_repeats(home, limit=25, first=len(cinema) + len(circled))]
+    both = {f["imdb"] for name, found in circled if name in (circle.ROWS[0], circle.ROWS[3]) for f in found}
+    borrowed = [f for name, found in circled if name == circle.ROWS[3] for f in found[:80]]
+    iso = today.isoformat()
+    five = ballot.tonight(shown, both, iso)
+    ballot.write(ROOT / "web", ROOT / "public", five, shown + borrowed, both, iso)
+    home.insert(0, ("Tonight's Ballot", [{**f, "why": "On tonight's ballot. Vote on your phone."} for f in five]))
     home.insert(0, ("This Week's Lesson", lessons.this_week(taught, today)))  # whole, even if films repeat
     for name, found in home:
         print(f"row {name}: {len(found)}; " + " | ".join(f["name"] for f in found[:4]))

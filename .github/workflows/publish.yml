@@ -26,6 +26,7 @@ jobs:
           key: films-${{ github.run_id }}
           restore-keys: films-
       - run: python3 -m unittest discover -s tests
+      - run: node --test tests/ballot.test.mjs
       - run: python3 build.py
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}

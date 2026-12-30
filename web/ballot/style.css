@@ -1,0 +1,95 @@
+/* A dark room, lit by raffle tickets. */
+:root {
+  --room: #101a2b; --seat: #1b2940; --line: #34466a; --screen: #e9eefb; --dim: #a3b1cf;
+  --ticket: #f39a86; --ink: #2a0f14; --keen: #7fd1a6; --fine: #f1cd6b; --no: #e58097;
+  --narrow: "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
+body {
+  margin: 0; background: var(--room); color: var(--screen); overflow-wrap: break-word;
+  font: 1.0625rem/1.45 system-ui, sans-serif;
+}
+#app {
+  max-width: 34rem; margin: 0 auto;
+  padding: max(1.25rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+           calc(7rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left));
+}
+h1 { font: 700 2.5rem/1 var(--narrow); margin: 0 0 .5rem; text-wrap: balance; }
+h1:focus { outline: none; }
+h2 { font: 600 1.375rem/1.15 var(--narrow); margin: 0; text-wrap: balance; }
+.lead { color: var(--dim); margin: 0 0 1.25rem; text-wrap: pretty; }
+img { display: block; max-width: 100%; height: auto; }
+
+button, select, input[type="number"] { font: inherit; color: inherit; min-height: 44px; min-width: 44px; touch-action: manipulation; }
+button { cursor: pointer; border: 1px solid var(--line); background: none; border-radius: .5rem; padding: .5rem .9rem; }
+button:active { background: var(--seat); }
+:focus-visible { outline: 3px solid var(--fine); outline-offset: 2px; }
+
+/* The ballot */
+.films { list-style: none; margin: 0; padding: 0; display: grid; gap: .625rem; }
+.film { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr); gap: .875rem; background: var(--seat); border-radius: .625rem; overflow: hidden; }
+.film > img { width: 5.75rem; height: 100%; min-height: 6.75rem; object-fit: cover; }
+.about { padding: .75rem .75rem .75rem 0; display: grid; gap: .3rem; align-content: center; }
+.about p { margin: 0; font-size: .9375rem; color: var(--dim); }
+.film .swap { justify-self: start; padding: .3rem .75rem; margin-top: .25rem; font-size: .9375rem; }
+
+details { margin: 1.25rem 0 0; border-top: 1px solid var(--line); }
+summary { min-height: 44px; padding: .75rem 0; cursor: pointer; font-weight: 600; }
+.fields { display: grid; gap: .875rem; padding-bottom: .5rem; }
+.fields label { display: grid; gap: .3rem; font-size: .9375rem; color: var(--dim); }
+.fields select { width: 100%; background: var(--seat); color: var(--screen); border: 1px solid var(--line); border-radius: .5rem; padding: 0 .75rem; font-size: 1rem; }
+.fields .tick { display: flex; align-items: center; gap: .75rem; min-height: 44px; color: var(--screen); font-size: 1rem; }
+.tick input { width: 1.375rem; height: 1.375rem; accent-color: var(--ticket); flex: none; }
+
+.people { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.stepper { display: flex; align-items: center; gap: .5rem; }
+.stepper button { font-size: 1.375rem; padding: 0; }
+.stepper output { font: 700 1.75rem/1 var(--narrow); min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* The one thing to press: a ticket, notched at both ends */
+.bar { position: fixed; inset: auto 0 0; background: var(--room); border-top: 1px solid var(--line);
+  padding: .75rem max(1rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+.ticket { display: block; width: 100%; max-width: 32rem; margin: 0 auto; border: 0; border-radius: 0; min-height: 3.5rem;
+  background: var(--ticket); color: var(--ink); font: 700 1.375rem/1 var(--narrow);
+  -webkit-mask: radial-gradient(circle .5rem at 0 50%, #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle .5rem at 100% 50%, #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+  mask: radial-gradient(circle .5rem at 0 50%, #0000 98%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle .5rem at 100% 50%, #0000 98%, #000) 100% 0 / 51% 100% no-repeat; }
+.ticket:active { background: #ffb3a1; }
+.ticket:disabled { background: var(--line); color: var(--dim); cursor: default; }
+/* The mask would clip the button's own outline, so the bar shows focus instead. */
+.bar:has(.ticket:focus-visible) { box-shadow: inset 0 0 0 3px var(--fine); }
+
+/* Handing over */
+.pass { min-height: 60vh; display: grid; align-content: center; }
+.pass h1 { font-size: 3.5rem; }
+
+/* Voting */
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; margin-top: .375rem; }
+.choices label { position: relative; display: grid; place-items: center; min-height: 44px; border: 1px solid var(--line); border-radius: .5rem; cursor: pointer; font-size: .9375rem; }
+.choices input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.choices label:has(:checked) { color: var(--room); font-weight: 700; border-color: transparent; }
+.choices .keen:has(:checked) { background: var(--keen); }
+.choices .fine:has(:checked) { background: var(--fine); }
+.choices .no:has(:checked) { background: var(--no); }
+.choices label:has(:focus-visible) { outline: 3px solid var(--screen); outline-offset: 2px; }
+
+/* The result */
+.winner { display: grid; justify-items: start; gap: .75rem; }
+.winner img { width: min(62vw, 17rem); border-radius: .625rem; }
+.winner h1 { font-size: clamp(2.5rem, 12vw, 3.75rem); margin: .25rem 0 0; }
+.winner p { margin: 0; }
+.how { background: var(--seat); border-radius: .625rem; padding: .875rem 1rem; margin: 1.25rem 0; }
+.how p { margin: 0; }
+.tally { width: 100%; border-collapse: collapse; margin-top: .5rem; font-variant-numeric: tabular-nums; }
+.tally th, .tally td { text-align: right; padding: .6rem .25rem; border-top: 1px solid var(--line); vertical-align: top; }
+.tally thead th { border: 0; color: var(--dim); font-weight: 400; font-size: .875rem; }
+.tally th:first-child { text-align: left; font-weight: 600; width: 60%; }
+.again { margin-top: 1.25rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .winner img { animation: rise .7s cubic-bezier(.2, .8, .2, 1) both; }
+  .winner h1 { animation: rise .7s .25s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes rise { from { opacity: 0; translate: 0 2rem; } }
+}
