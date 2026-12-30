@@ -55,14 +55,3 @@ def key(title):
     text = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower()
     text = re.sub(r"\(.*?\)|(:| [-–] )?\s*(the )?(final cut|director'?s cut|4k restoration|restoration|open captioning)", "", text)
     return re.sub(r"[^a-z0-9]", "", text)
-
-def playing(listings, films):
-    """Films matching a listing by title and year (within one). No year, no match."""
-    found = {}
-    for title, year, venue in listings:
-        for film in films:
-            if year and abs(film["year"] - year) <= 1 and key(film["name"]) == key(title):
-                entry = found.setdefault(film["imdb"], (film, []))
-                if venue not in entry[1]:
-                    entry[1].append(venue)
-    return [{**film, "name": f"{film['name']} · {', '.join(where)}"} for film, where in found.values()]

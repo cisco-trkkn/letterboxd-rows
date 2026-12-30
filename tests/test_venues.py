@@ -24,14 +24,6 @@ class VenuesTest(unittest.TestCase):
                  "https://www.ifccenter.com/films/daisies/": IFC_FILM}
         self.assertEqual(venues.ifc(pages.__getitem__), [("Daisies", 1966, "IFC Center")])
 
-    def test_matches_on_title_and_year(self):
-        films = [film("Blade Runner", 1982, "tt1"), film("Daisies", 1990, "tt2"), film("Chronovisor", 2026, "tt3")]
-        listings = [("Blade Runner: The Final Cut", 1982, "Metrograph"), ("Blade Runner", 1982, "IFC Center"),
-                    ("Daisies", 1966, "IFC Center"), ("Chronovisor", 0, "Metrograph")]
-        found = venues.playing(listings, films + films[:1])
-        self.assertEqual([(f["imdb"], f["name"]) for f in found],
-                         [("tt1", "Blade Runner · Metrograph, IFC Center")])
-
     def test_recorded_listings_expire(self):
         saved = [{"title": "A", "year": 1, "venue": "V", "until": "2027-01-01"},
                  {"title": "B", "year": 2, "venue": "V", "until": "2026-12-30"}]

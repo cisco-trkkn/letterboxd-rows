@@ -1,6 +1,7 @@
 # Watchlist rows
 
-A Stremio add-on that shows a Letterboxd watchlist as rows. Rebuilt daily.
+A Stremio add-on that shows a Letterboxd watchlist as rows, plus themed rows of films playing
+in New York repertory cinemas. Rebuilt daily.
 
 Install: in Stremio, open Add-ons and paste
 `https://cisco-trkkn.github.io/letterboxd-rows/manifest.json`

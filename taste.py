@@ -44,14 +44,13 @@ class Profile:
     def favourites(self):
         return [name for name, _ in self.loved.most_common() if self.total[("directors", name)] > 0]
 
-    def might_like(self, listed, limit=20):
-        """listed is (film, venue). Only unseen films by a director with a positive record."""
+    def ranked(self, listed):
+        """listed is (film, venue). Unseen films that score above zero, best first."""
         found = {}
         for film, venue in listed:
-            if film["imdb"] in self.seen or not any(self.total[("directors", d)] > 0 for d in film["directors"]):
-                continue
-            found.setdefault(film["imdb"], (film, []))[1].append(venue)
-        best = sorted(found.values(), key=lambda pair: -self.affinity(pair[0]))[:limit]
+            if film["imdb"] not in self.seen and self.affinity(film) > 0:
+                found.setdefault(film["imdb"], (film, []))[1].append(venue)
+        best = sorted(found.values(), key=lambda pair: -self.affinity(pair[0]))
         return [{**film, "name": f"{film['name']} · {', '.join(dict.fromkeys(where))}"} for film, where in best]
 
 def api(path, **query):
@@ -74,8 +73,24 @@ def directed(crew, today):
              and c.get("vote_average", 0) >= 6.8 and "" < c.get("release_date", "") <= today]
     return [c["id"] for c in sorted(films, key=lambda c: -c["vote_average"])]
 
-def search(title, year):
-    return only_match(title, year, api("/search/movie", query=title)["results"])
+def pick(title, year, director, results, directors_of):
+    """The TMDB id for a listing. A year or a director has to settle it, or nothing is returned."""
+    if year:
+        found = only_match(title, year, results)
+        if found:
+            return found
+    if not director:
+        return None
+    ids = [r["id"] for r in results if venues.key(r["title"]) == venues.key(title)
+           and (not year or abs(int((r.get("release_date") or "0")[:4]) - year) <= 1)]
+    fits = [i for i in ids[:5] if venues.key(director) in map(venues.key, directors_of(i))]
+    return fits[0] if len(fits) == 1 else None
+
+def credited(tmdb_id):
+    return [c["name"] for c in api(f"/movie/{tmdb_id}/credits")["crew"] if c["job"] == "Director"]
+
+def search(title, year, director=None):
+    return pick(title, year, director, api("/search/movie", query=title)["results"], credited)
 
 def filmography(name, today):
     people = api("/search/person", query=name)["results"]

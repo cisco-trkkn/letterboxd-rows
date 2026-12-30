@@ -6,8 +6,10 @@ import urllib.error
 
 import addon
 import letterboxd
+import repertory
 import rows
 import taste
+import themes
 import tmdb
 import venues
 
@@ -81,6 +83,12 @@ def history(data, today):
             print("watched film skipped:", error)
     return watched
 
+NEW_FROM = 2025
+
+def older(films, saved):
+    """Drops recent releases from the cinema rows, except ones on the watchlist."""
+    return [f for f in films if f["year"] < NEW_FROM or f["imdb"] in saved]
+
 def listings(today):
     """What New York cinemas are showing. A failing site is skipped."""
     saved = json.loads((ROOT / "screenings.json").read_text())
@@ -88,6 +96,14 @@ def listings(today):
     for site in (venues.metrograph, venues.ifc):
         try:
             found += site()
+        except (OSError, ValueError) as error:
+            print(f"{site.__name__} skipped:", error)
+    date = datetime.date.fromordinal(today)
+    for site in repertory.SITES:
+        try:
+            here = site(venues.fetch, date)
+            print(f"{site.__name__}: {len(here)} listings")
+            found += here
         except (OSError, ValueError) as error:
             print(f"{site.__name__} skipped:", error)
     return found
@@ -101,20 +117,31 @@ def resolve(data, today, key, tmdb_id, look=tmdb.film):
         return None
     return film if film["imdb"] else None
 
-def unseen_in_town(data, today, showing, profile):
+def identify(data, today, showing):
+    """(film, venue) for every listing that can be matched to exactly one TMDB film."""
     found = []
-    for title, year, venue in showing:
-        if not year:
+    for title, year, venue, *rest in showing:
+        director = rest[0] if rest else None
+        if not (year or director):
             continue
+        label = f"{title}|{year}" + (f"|{director}" if director else "")
         try:
-            tmdb_id = remember(data, ("search", f"{title}|{year}"), today, lambda: taste.search(title, year))
-        except OSError as error:
+            tmdb_id = remember(data, ("search", label), today, lambda: taste.search(title, year, director))
+        except (OSError, KeyError) as error:
             print("search skipped:", title, type(error).__name__)
             continue
         film = tmdb_id and resolve(data, today, f"id{tmdb_id}", tmdb_id)
         if film:
             found.append((film, venue))
-    return profile.might_like(found)
+    return found
+
+def playing_again(listed, known):
+    """Listed films the user has saved or watched, each with the cinemas showing it."""
+    found = {}
+    for film, venue in listed:
+        if film["imdb"] in known:
+            found.setdefault(film["imdb"], (film, []))[1].append(venue)
+    return [{**film, "name": f"{film['name']} · {', '.join(dict.fromkeys(where))}"} for film, where in found.values()]
 
 def by_favourites(data, today, profile, directors=15, each=2):
     """Unseen films by the directors rated highest, a different pick each day."""
@@ -148,9 +175,12 @@ def main():
     day = today.toordinal()
     watched = history(data, day)
     showing = listings(day)
-    in_town = venues.playing(showing, films + [film for film, _ in watched])
     profile = taste.Profile(watched + [(film, None) for film in films])
-    might_like = unseen_in_town(data, day, showing, profile)
+    listed = identify(data, day, showing)
+    saved = {film["imdb"] for film in films}
+    in_town = older(playing_again(listed, profile.seen), saved)
+    unseen = older(profile.ranked(listed), saved)
+    themed = themes.rows(unseen, set(profile.favourites()))
     entries = json.loads((ROOT / "picks.json").read_text())
     chosen = picks(entries, data.setdefault("picks", {}), day, films)
     recommended = {f["imdb"]: f for f in chosen + by_favourites(data, day, profile) if f["imdb"] not in profile.seen}
@@ -158,10 +188,11 @@ def main():
     data["count"] = len(slugs)
     CACHE.write_text(json.dumps(data))
     print("playing in New York:", "; ".join(f["name"] for f in in_town) or "none")
-    print("you might like:", "; ".join(f["name"] for f in might_like) or "none")
+    for name, found in themed:
+        print(f"{name}: " + ("; ".join(f["name"] for f in found) or "none"))
     print("recommended:", "; ".join(f["name"] for f in recommended) or "none")
-    home = [("Playing in New York", in_town), ("In New York: you might like", might_like),
-            ("Recommended for you", recommended)] + rows.home(films, today.isoformat())
+    home = ([("Your Films, Now Showing", in_town)] + themed + [("Recommended for you", recommended)]
+            + rows.home(films, today.isoformat()))
     addon.write(ROOT / "public", home, rows.dropdowns(films, today.isoformat()))
     print(f"{len(slugs)} on the watchlist, {len(films)} in rows")
     print("unmatched:", ", ".join(unmatched) or "none")

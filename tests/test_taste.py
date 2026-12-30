@@ -18,8 +18,8 @@ class TasteTest(unittest.TestCase):
     def test_favourites_are_from_high_ratings_only(self):
         self.assertEqual(self.profile.favourites(), ["Good"])
 
-    def test_might_like_needs_a_liked_director(self):
-        found = self.profile.might_like([(film(5, ["Good"]), "A"), (film(6, ["Nobody"]), "B"), (film(1, ["Good"]), "A")])
+    def test_ranked_drops_seen_and_disliked(self):
+        found = self.profile.ranked([(film(5, ["Good"]), "A"), (film(6, ["Bad"]), "B"), (film(1, ["Good"]), "A")])
         self.assertEqual([f["name"] for f in found], ["5 · A"])
 
     def test_same_title_and_year_twice_is_skipped(self):
