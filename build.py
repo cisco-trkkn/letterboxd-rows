@@ -21,6 +21,7 @@ import themes
 import tmdb
 import venues
 
+USER = "fruiz123"  # Letterboxd username; its watchlist must be public
 ROOT = pathlib.Path(__file__).parent
 CACHE = ROOT / "cache.json"
 
@@ -78,7 +79,7 @@ def history(data, today):
     for slug in json.loads((ROOT / "watched.json").read_text()) + data.get("watched", []):
         ratings.setdefault(slug, 0)
     try:
-        for slug, rating in venues.diary("fruiz123").items():
+        for slug, rating in venues.diary(USER).items():
             ratings[slug] = rating or ratings.get(slug, 0)
     except (OSError, ValueError) as error:
         print("diary skipped:", error)
@@ -216,7 +217,7 @@ def build(data):
     if data.get("version") != 2:
         data.update(version=2, films={}, picks={})
     fill(data)
-    slugs = letterboxd.watchlist("fruiz123")
+    slugs = letterboxd.watchlist(USER)
     check_count(len(slugs), data["count"])
     today = datetime.date.today()
     films, unmatched = collect(slugs, data["films"], today.toordinal())
