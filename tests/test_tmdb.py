@@ -19,7 +19,7 @@ class TmdbTest(unittest.TestCase):
     def test_shapes_film(self):
         self.assertEqual(tmdb.film("5", None, lambda i: RAW), {
             "imdb": "tt1", "name": "A", "year": 1999, "runtime": 90, "genres": ["Horror"],
-            "countries": ["Japan"], "directors": ["D"], "keywords": ["ghost"],
+            "countries": ["Japan"], "directors": ["D"], "cast": [], "cinematographers": [], "keywords": ["ghost"],
             "score": 7.5, "votes": 300, "poster": "https://image.tmdb.org/t/p/w500/p.jpg"})
 
     def test_missing_fields_and_imdb_fallback(self):

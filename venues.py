@@ -1,15 +1,16 @@
 """Finds which of the user's films are showing at New York cinemas."""
+import datetime
 import html
 import re
 import time
 import unicodedata
-import urllib.request
+
+import showtimes
+import web
 
 def fetch(url):
     time.sleep(1)
-    request = urllib.request.Request(url, headers={"User-Agent": "letterboxd-rows/1.0"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read().decode("utf-8")
+    return web.read(url).decode("utf-8")
 
 def metrograph(get=fetch):
     page = get("https://metrograph.com/film/")
@@ -17,7 +18,9 @@ def metrograph(get=fetch):
     for block in page.split('class="movie_title">')[1:]:
         title = re.search(r"<a [^>]*>(.*?)</a>", block, re.S)
         year = re.search(r"<h5>\s*(\d{4})\s*/", block)
-        found.append((html.unescape(title.group(1)).strip(), int(year.group(1)) if year else 0, "Metrograph"))
+        dates = showtimes.in_text(" ".join(re.findall(r'data-day="([^"]+)"', block)), datetime.date.today())
+        found.append((html.unescape(title.group(1)).strip(), int(year.group(1)) if year else 0, "Metrograph",
+                      None, dates))
     if not found:
         raise ValueError("no films found at Metrograph")
     return found
@@ -33,12 +36,14 @@ def ifc(get=fetch):
         title = re.search(r'<h1 class="title">(.*?)</h1>', page, re.S)
         year = re.search(r"<strong>Year</strong>\s*(\d{4})", page)
         if title:
-            found.append((html.unescape(title.group(1)).strip(), int(year.group(1)) if year else 0, "IFC Center"))
+            times = page.split("SHOWTIMES AT IFC CENTER", 1)[-1][:6000] if "SHOWTIMES AT IFC" in page else ""
+            found.append((html.unescape(title.group(1)).strip(), int(year.group(1)) if year else 0, "IFC Center",
+                          None, showtimes.in_text(times, datetime.date.today())))
     return found
 
 def recorded(saved, today):
     """Listings noted by hand, for sites that refuse scripts. Dates are ISO."""
-    return [(s["title"], s["year"], s["venue"]) for s in saved if s["until"] >= today]
+    return [(s["title"], s["year"], s["venue"], None, (), s["until"]) for s in saved if s["until"] >= today]
 
 def diary(user, get=fetch):
     """{slug: rating out of 10, or 0} for the latest watches in the public feed."""

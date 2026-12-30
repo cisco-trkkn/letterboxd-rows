@@ -5,8 +5,8 @@ def slug(text):
     return text.lower().replace(":", "").replace(" ", "-")
 
 def metas(films):
-    return {"metas": [{"id": f["imdb"], "type": "movie", "name": f["name"], "poster": f["poster"]}
-                      for f in films]}
+    return {"metas": [{"id": f["imdb"], "type": "movie", "name": f["name"], "poster": f["poster"],
+                       **({"description": f["why"]} if f.get("why") else {})} for f in films]}
 
 def save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -27,6 +27,6 @@ def write(out, home, dropdowns):
         for value, films in options.items():
             save(out / "catalog/movie" / ident / f"genre={value}.json", metas(films))
     save(out / "manifest.json", {
-        "id": "local.letterboxd-rows", "version": "1.4.0", "name": "My Watchlist",
+        "id": "local.letterboxd-rows", "version": "1.5.0", "name": "My Watchlist",
         "description": "Letterboxd watchlist in rows", "resources": ["catalog"],
         "types": ["movie"], "idPrefixes": ["tt"], "catalogs": catalogs})

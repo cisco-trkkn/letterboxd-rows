@@ -12,19 +12,19 @@ def ids(films):
 class RowsTest(unittest.TestCase):
     def test_home_rules(self):
         films = [make(1, score=9.0, votes=10), make(2, score=8.0, runtime=100, genres=["Thriller"]),
-                 make(3, runtime=0, genres=["Comedy"])]
+                 make(3, runtime=0, genres=["Comedy"]), make(4, runtime=89)]
         home = dict(rows.home(films, "2026-01-01"))
-        self.assertEqual(len(home), 10)
-        self.assertEqual(ids(home["Recently added"]), ["tt1", "tt2", "tt3"])
-        self.assertEqual(ids(home["Highest rated"]), ["tt2", "tt3"])
-        self.assertEqual(ids(home["Under 100 minutes"]), ["tt1"])
+        self.assertEqual(len(home), 9)
+        self.assertEqual(ids(home["Recently added"]), ["tt1", "tt2", "tt3", "tt4"])
+        self.assertEqual(ids(home["Highest rated"]), ["tt2", "tt3", "tt4"])
+        self.assertEqual(ids(home["Under 90 Minutes"]), ["tt4"])
         self.assertEqual(ids(home["Tense"]), ["tt2"])
         self.assertEqual(ids(home["Light and fun"]), ["tt3"])
 
     def test_dropdowns(self):
         films = [make(1, directors=["A"]), make(2, directors=["A", "B"], year=0)]
         drop = rows.dropdowns(films, "2026-01-01")
-        self.assertEqual(sorted(drop), ["Country", "Decade", "Director", "Genre", "Length", "Mood"])
+        self.assertEqual(sorted(drop), ["Actor", "Cinematographer", "Country", "Decade", "Director", "Genre", "Length", "Mood"])
         self.assertEqual(list(drop["Director"]), ["A"])
         self.assertEqual(list(drop["Decade"]), ["1970s"])
 

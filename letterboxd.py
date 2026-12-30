@@ -1,14 +1,12 @@
 """Reads a public Letterboxd watchlist."""
 import re
 import time
-import urllib.request
+
+import web
 
 def fetch(path):
     time.sleep(1)
-    request = urllib.request.Request("https://letterboxd.com" + path,
-                                     headers={"User-Agent": "letterboxd-rows/1.0"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read().decode("utf-8")
+    return web.read("https://letterboxd.com" + path).decode("utf-8")
 
 def watchlist(user, get=fetch):
     slugs, path = [], f"/{user}/watchlist/"

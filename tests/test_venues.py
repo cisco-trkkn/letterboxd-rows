@@ -15,19 +15,19 @@ def film(name, year, imdb):
 
 class VenuesTest(unittest.TestCase):
     def test_metrograph(self):
-        self.assertEqual(venues.metrograph(lambda url: METRO),
+        self.assertEqual([x[:3] for x in venues.metrograph(lambda url: METRO)],
                          [("Blade Runner: The Final Cut", 1982, "Metrograph"),
                           ("A Shorts Night", 0, "Metrograph")])
 
     def test_ifc_reads_each_film_once(self):
         pages = {"https://www.ifccenter.com/": IFC_HOME,
                  "https://www.ifccenter.com/films/daisies/": IFC_FILM}
-        self.assertEqual(venues.ifc(pages.__getitem__), [("Daisies", 1966, "IFC Center")])
+        self.assertEqual([x[:3] for x in venues.ifc(pages.__getitem__)], [("Daisies", 1966, "IFC Center")])
 
     def test_recorded_listings_expire(self):
         saved = [{"title": "A", "year": 1, "venue": "V", "until": "2027-01-01"},
                  {"title": "B", "year": 2, "venue": "V", "until": "2026-12-30"}]
-        self.assertEqual(venues.recorded(saved, "2027-01-01"), [("A", 1, "V")])
+        self.assertEqual([x[:3] for x in venues.recorded(saved, "2027-01-01")], [("A", 1, "V")])
 
     def test_diary_slugs(self):
         self.assertEqual(venues.diary("u", lambda url: RSS), {"heat-1995": 9, "ran": 0})

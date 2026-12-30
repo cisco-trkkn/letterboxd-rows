@@ -3,9 +3,9 @@ import collections
 import json
 import os
 import urllib.parse
-import urllib.request
 
 import venues
+import web
 
 WEIGHT = {10: 3, 9: 2, 8: 1, 7: 0.3, 6: -0.4, 5: -0.9, 4: -1.5, 3: -2, 2: -2, 1: -2}
 SAVED = 0.5  # on the watchlist, or watched without a rating
@@ -41,6 +41,12 @@ class Profile:
         return sum(MULTIPLY[kind] * sum(v) / max(len(v), 3 if kind == "keywords" else 1)
                    for kind, v in values.items())
 
+    def loved_by(self, rated, field, minimum=2):
+        """Names in at least `minimum` films the user rated four stars or more."""
+        counts = collections.Counter(name for film, rating in rated if rating and rating >= 8
+                                     for name in film.get(field, []))
+        return {name for name, count in counts.items() if count >= minimum}
+
     def favourites(self):
         return [name for name, _ in self.loved.most_common() if self.total[("directors", name)] > 0]
 
@@ -56,9 +62,7 @@ class Profile:
 def api(path, **query):
     query["api_key"] = os.environ["TMDB_API_KEY"]
     url = f"https://api.themoviedb.org/3{path}?{urllib.parse.urlencode(query)}"
-    request = urllib.request.Request(url, headers={"User-Agent": "letterboxd-rows/1.0"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
+    return json.loads(web.read(url))
 
 def only_match(title, year, results):
     """The TMDB id, only when exactly one film fits. Two same-named films means skip."""

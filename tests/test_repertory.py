@@ -18,12 +18,12 @@ class RepertoryTest(unittest.TestCase):
     def test_paris_drops_closed_films(self):
         page = ('"FilmName":"Ran","Director":"Akira Kurosawa","ClosingDate":"2027-01-30"'
                 '"FilmName":"Old","Director":"Someone","ClosingDate":"2026-01-01"')
-        self.assertEqual(repertory.paris_films(page, "2026-12-30"), [("Ran", None, "Paris Theater", "Akira Kurosawa")])
+        self.assertEqual([x[:4] for x in repertory.paris_films(page, "2026-12-30")], [("Ran", None, "Paris Theater", "Akira Kurosawa")])
 
     def test_anthology_listing(self):
         page = ('<ul><li>\nKazuo Hara<br />\n<a href="/film_screenings/calendar?view=list#showing-1">'
                 'EXTREME PRIVATE EROS: LOVE SONG 1974</a><br />February 15</li></ul>')
-        self.assertEqual(repertory.anthology_listing(page),
+        self.assertEqual([x[:4] for x in repertory.anthology_listing(page)],
                          [("EXTREME PRIVATE EROS: LOVE SONG", 1974, "Anthology", "Kazuo Hara")])
 
     def test_director_settles_films_without_a_year(self):

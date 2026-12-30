@@ -1,13 +1,16 @@
 """Reads, enriches, groups and writes. Publishes nothing if the read fails."""
+import concurrent.futures
 import datetime
 import json
 import pathlib
 import urllib.error
 
 import addon
+import extras
 import letterboxd
 import repertory
 import rows
+import showtimes
 import taste
 import themes
 import tmdb
@@ -91,21 +94,23 @@ def older(films, saved):
 
 def listings(today):
     """What New York cinemas are showing. A failing site is skipped."""
-    saved = json.loads((ROOT / "screenings.json").read_text())
-    found = venues.recorded(saved, datetime.date.fromordinal(today).isoformat())
-    for site in (venues.metrograph, venues.ifc):
-        try:
-            found += site()
-        except (OSError, ValueError) as error:
-            print(f"{site.__name__} skipped:", error)
     date = datetime.date.fromordinal(today)
-    for site in repertory.SITES:
+    saved = json.loads((ROOT / "screenings.json").read_text())
+
+    def read(site):
         try:
-            here = site(venues.fetch, date)
-            print(f"{site.__name__}: {len(here)} listings")
-            found += here
+            here = site(venues.fetch, date) if site in repertory.SITES else site()
+            return here, f"{site.__name__}: {len(here)} listings"
         except (OSError, ValueError) as error:
-            print(f"{site.__name__} skipped:", error)
+            return [], f"{site.__name__} skipped: {error}"
+
+    sites = (venues.metrograph, venues.ifc) + repertory.SITES
+    found = venues.recorded(saved, date.isoformat())
+    # Side by side, but each cinema still gets one request at a time.
+    with concurrent.futures.ThreadPoolExecutor(len(sites)) as pool:
+        for here, note in pool.map(read, sites):
+            print(note)
+            found += here
     return found
 
 def resolve(data, today, key, tmdb_id, look=tmdb.film):
@@ -118,10 +123,11 @@ def resolve(data, today, key, tmdb_id, look=tmdb.film):
     return film if film["imdb"] else None
 
 def identify(data, today, showing):
-    """(film, venue) for every listing that can be matched to exactly one TMDB film."""
-    found = []
-    for title, year, venue, *rest in showing:
-        director = rest[0] if rest else None
+    """(film, "Cinema Jan 3") pairs, and each film's last screening where every cinema states one."""
+    iso = datetime.date.fromordinal(today).isoformat()
+    films, dates, lasts = {}, {}, {}
+    for listing in showing:
+        title, year, venue, director, days, last = showtimes.full(listing)
         if not (year or director):
             continue
         label = f"{title}|{year}" + (f"|{director}" if director else "")
@@ -132,8 +138,12 @@ def identify(data, today, showing):
             continue
         film = tmdb_id and resolve(data, today, f"id{tmdb_id}", tmdb_id)
         if film:
-            found.append((film, venue))
-    return found
+            films[film["imdb"]] = film
+            dates.setdefault((film["imdb"], venue), []).extend(days or ())
+            lasts.setdefault(film["imdb"], []).append(last)
+    listed = [(films[imdb], f"{venue} {showtimes.next_label(days, iso)}".strip())
+              for (imdb, venue), days in dates.items()]
+    return listed, {imdb: max(days) for imdb, days in lasts.items() if all(days)}
 
 def playing_again(listed, known):
     """Listed films the user has saved or watched, each with the cinemas showing it."""
@@ -163,20 +173,18 @@ def by_favourites(data, today, profile, directors=15, each=2):
                 break
     return films
 
-def main():
-    data = json.loads(CACHE.read_text()) if CACHE.exists() else {"count": 0, "films": {}}
+def build(data):
+    if data.get("version") != 2:
+        data.update(version=2, films={}, picks={})
     slugs = letterboxd.watchlist("fruiz123")
     check_count(len(slugs), data["count"])
     today = datetime.date.today()
-    try:
-        films, unmatched = collect(slugs, data["films"], today.toordinal())
-    finally:
-        CACHE.write_text(json.dumps(data))
+    films, unmatched = collect(slugs, data["films"], today.toordinal())
     day = today.toordinal()
     watched = history(data, day)
     showing = listings(day)
     profile = taste.Profile(watched + [(film, None) for film in films])
-    listed = identify(data, day, showing)
+    listed, last_days = identify(data, day, showing)
     saved = {film["imdb"] for film in films}
     in_town = older(playing_again(listed, profile.seen), saved)
     unseen = older(profile.ranked(listed), saved)
@@ -186,16 +194,43 @@ def main():
     recommended = {f["imdb"]: f for f in chosen + by_favourites(data, day, profile) if f["imdb"] not in profile.seen}
     recommended = rows.shuffled(recommended.values(), today.isoformat(), "recommended")
     data["count"] = len(slugs)
-    CACHE.write_text(json.dumps(data))
     print("playing in New York:", "; ".join(f["name"] for f in in_town) or "none")
     for name, found in themed:
         print(f"{name}: " + ("; ".join(f["name"] for f in found) or "none"))
     print("recommended:", "; ".join(f["name"] for f in recommended) or "none")
-    home = ([("Your Films, Now Showing", in_town)] + themed + [("Recommended for you", recommended)]
-            + rows.home(films, today.isoformat()))
+    loved = {"directors": set(profile.favourites()),
+             "cast": profile.loved_by(watched, "cast"),
+             "cinematographers": profile.loved_by(watched, "cinematographers")}
+    hidden = set(json.loads((ROOT / "hide.json").read_text()))
+    shown = [f for f in films if not hidden & set(f["genres"])]
+    best = sorted(shown, key=lambda f: -profile.affinity(f))
+    five_stars = rows.shuffled([f for f, rating in watched if rating == 10], today.isoformat(), "five")
+    leaving = older(extras.leaving(listed, last_days, today), saved)
+    cinema = [("Leaving Cinemas This Week", leaving), ("Your Films, Now Showing", in_town)] + themed
+    home = (cinema
+            + [("Recommended for you", recommended), ("Recently added", shown[:20]),
+               ("In Season", extras.in_season(shown, today)[:20]),
+               ("Tonight", extras.tonight(shown, today)[:20]),
+               ("Your Best Bets", best[:20]),
+               ("Actors You Love", [f for f in best if loved["cast"] & set(f.get("cast", []))]),
+               ("Cinematographers You Love",
+                [f for f in best if loved["cinematographers"] & set(f.get("cinematographers", []))]),
+               ("Country of the Week", extras.country_of_the_week(shown, today)),
+               ("Rewatch Your Five Stars", five_stars[:20])]
+            + rows.home(shown, today.isoformat())[1:])
+    home = [(name, extras.explain(found, loved)) for name, found in extras.without_repeats(home, limit=25, first=len(cinema))]
+    for name, found in home:
+        print(f"row {name}: {len(found)}; " + " | ".join(f["name"] for f in found[:4]))
     addon.write(ROOT / "public", home, rows.dropdowns(films, today.isoformat()))
     print(f"{len(slugs)} on the watchlist, {len(films)} in rows")
     print("unmatched:", ", ".join(unmatched) or "none")
+
+def main():
+    data = json.loads(CACHE.read_text()) if CACHE.exists() else {"count": 0, "films": {}}
+    try:
+        build(data)
+    finally:
+        CACHE.write_text(json.dumps(data))  # keep what was fetched even if a later step fails
 
 if __name__ == "__main__":
     main()

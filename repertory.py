@@ -3,6 +3,7 @@ import datetime
 import html
 import re
 
+import showtimes
 import venues
 
 def text(fragment):
@@ -21,13 +22,14 @@ def pages(urls, parse, get):
             print("page skipped:", url, type(error).__name__)
     return found
 
-def one(venue, title, year, director=None):
+def one(venue, title, year, director=None, dates=(), last=None):
     title = re.sub(r"^EC:\s*|\s*(\+ Q&A|[-–] (35|16)MM|\((35|16)mm\))\s*$", "", title.strip(), flags=re.I)
     director = re.sub(r"^Dir\.\s*", "", director.strip()) if director else None
     title = re.sub(r"\s+in (35|16)mm$", "", title, flags=re.I)
     if director:
         title = re.sub("^" + re.escape(director) + r"[’']s\s+", "", title, flags=re.I)
-    return (title, int(year) if year else None, venue, director)
+    listing = (title, int(year) if year else None, venue, director)
+    return listing + (tuple(dates), last) if dates or last else listing
 
 def filmforum_film(page):
     title = re.search(r"<title>\s*Film Forum · (.*?)</title>", page, re.S)
@@ -57,7 +59,11 @@ def bam(get, today):
 def roxy_film(page):
     title = re.search(r"<h1[^>]*>(.*?)</h1>", page, re.S)
     year = re.search(r"\| (19\d\d|20\d\d) \| \d{2,3}\s*MIN", text(page), re.I)
-    return [one("Roxy", text(title.group(1)), year.group(1))] if title and year else []
+    if not title or not year:
+        return []
+    own = re.search(r"\| \d{2,3}\s*MIN \| (.{0,120}?) \| Please select", text(page), re.I)
+    dates = showtimes.in_text(own.group(1), datetime.date.today()) if own else ()
+    return [one("Roxy", text(title.group(1)), year.group(1), dates=dates)]
 
 def roxy(get, today):
     home = get("https://www.roxycinemanewyork.com/")
@@ -123,7 +129,10 @@ def paris_films(page, today_iso):
         director = re.search(r'"Director":"([^"]+)"', chunk[:3000])
         closing = re.search(r'"ClosingDate":"(\d{4}-\d\d-\d\d)', chunk[:4000])
         if director and closing and closing.group(1) >= today_iso:
-            found.append(one("Paris Theater", name, None, director.group(1).split(",")[0]))
+            opening = re.search(r'"OpeningDate":"(\d{4}-\d\d-\d\d)', chunk[:4000])
+            dates = [max(opening.group(1), today_iso)] if opening else []
+            found.append(one("Paris Theater", name, None, director.group(1).split(",")[0],
+                             dates, closing.group(1)))
     return list(dict.fromkeys(found))
 
 def paris(get, today):
@@ -141,7 +150,8 @@ def anthology_listing(page):
         if year:
             title = title[:year.start()]
         if director or year:
-            found.append(one("Anthology", title, year and year.group(1), director))
+            dates = showtimes.in_text(text(item[link.end():]), datetime.date.today())
+            found.append(one("Anthology", title, year and year.group(1), director, dates))
     return list(dict.fromkeys(found))
 
 def anthology(get, today):
