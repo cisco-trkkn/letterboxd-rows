@@ -1,0 +1,6 @@
+{
+  "Light and fun": {"genres": ["Comedy", "Animation", "Family"], "keywords": ["feel-good", "friendship", "road trip"], "not_genres": ["Horror", "War", "Thriller"]},
+  "Tense": {"genres": ["Thriller"], "keywords": ["suspense", "hostage", "survival", "paranoia"], "not_genres": ["Comedy"]},
+  "Slow burn": {"genres": [], "keywords": ["slow burn", "slow cinema", "meditative", "loneliness", "isolation"], "not_genres": ["Action"]},
+  "Mind-bending": {"genres": [], "keywords": ["time travel", "time loop", "dream", "surrealism", "surreal", "alternate reality", "psychological thriller", "nonlinear timeline"], "not_genres": []}
+}

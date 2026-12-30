@@ -1,0 +1,16 @@
+import json, pathlib, tempfile, unittest
+import addon
+
+FILM = {"imdb": "tt1", "name": "A", "poster": None}
+
+class AddonTest(unittest.TestCase):
+    def test_writes_manifest_and_catalogs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp)
+            addon.write(out, [("Recently added", [FILM])], {"Genre": {"Science Fiction": [FILM]}})
+            manifest = json.loads((out / "manifest.json").read_text())
+            first, second = manifest["catalogs"]
+            self.assertNotIn("extra", first)
+            self.assertEqual(second["extra"], [{"name": "genre", "isRequired": True, "options": ["Science Fiction"]}])
+            for path in ("catalog/movie/recently-added.json", "catalog/movie/by-genre/genre=Science Fiction.json"):
+                self.assertEqual(json.loads((out / path).read_text())["metas"][0]["id"], "tt1")

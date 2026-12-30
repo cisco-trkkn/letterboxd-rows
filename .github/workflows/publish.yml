@@ -1,0 +1,34 @@
+name: publish
+on:
+  push:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache.json
+          key: films-${{ github.run_id }}
+          restore-keys: films-
+      - run: python3 -m unittest discover -s tests
+      - run: python3 build.py
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: cache.json
+          key: films-${{ github.run_id }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
